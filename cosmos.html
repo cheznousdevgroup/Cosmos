@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualisation Interactive du Cosmos</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: #000;
+            color: #fff;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 300px;
+            z-index: 100;
+        }
+
+        #info-panel h1 {
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: #4a9eff;
+        }
+
+        .info-item {
+            margin: 10px 0;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .info-label {
+            color: #aaa;
+        }
+
+        .info-value {
+            color: #fff;
+            font-weight: bold;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px 30px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex;
+            gap: 15px;
+            z-index: 100;
+        }
+
+        button {
+            background: rgba(74, 158, 255, 0.3);
+            border: 1px solid #4a9eff;
+            color: #fff;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            background: rgba(74, 158, 255, 0.6);
+            transform: translateY(-2px);
+        }
+
+        button.active {
+            background: rgba(74, 158, 255, 0.8);
+        }
+
+        #star-info {
+            position: absolute;
+            top: 50%;
+            right: 20px;
+            transform: translateY(-50%);
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 250px;
+            display: none;
+            z-index: 100;
+        }
+
+        #star-info.visible {
+            display: block;
+        }
+
+        #star-info h2 {
+            color: #4a9eff;
+            margin-bottom: 10px;
+            font-size: 20px;
+        }
+
+        .star-detail {
+            margin: 8px 0;
+            font-size: 13px;
+        }
+
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 24px;
+            color: #4a9eff;
+            z-index: 200;
+        }
+
+        .spinner {
+            border: 4px solid rgba(74, 158, 255, 0.3);
+            border-top: 4px solid #4a9eff;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading">
+        <div class="spinner"></div>
+        Chargement du cosmos...
+    </div>
+
+    <div id="canvas-container"></div>
+
+    <div id="info-panel">
+        <h1>🌌 Cosmos</h1>
+        <div class="info-item">
+            <span class="info-label">Étoiles:</span>
+            <span class="info-value" id="star-count">0</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Nébuleuses:</span>
+            <span class="info-value" id="nebula-count">0</span>
+        </div>
+        <div class="info-item">
+            <span class="info-label">Distance caméra:</span>
+            <span class="info-value" id="camera-distance">0</span>
+        </div>
+        <div style="margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 12px; color: #888;">
+            <p><strong>Navigation:</strong></p>
+            <p>🖱️ Clic gauche + glisser: Rotation</p>
+            <p>🖱️ Molette: Zoom</p>
+            <p>🖱️ Clic droit: Panoramique</p>
+            <p>🖱️ Survol: Infos étoile</p>
+        </div>
+    </div>
+
+    <div id="star-info">
+        <h2 id="star-name">-</h2>
+        <div class="star-detail">Type: <strong id="star-type">-</strong></div>
+        <div class="star-detail">Magnitude: <strong id="star-magnitude">-</strong></div>
+        <div class="star-detail">Position: <strong id="star-position">-</strong></div>
+        <div class="star-detail">Distance: <strong id="star-distance">-</strong> années-lumière</div>
+    </div>
+
+    <div id="controls">
+        <button id="toggle-rotation">⏸️ Pause Rotation</button>
+        <button id="toggle-labels">🏷️ Étiquettes</button>
+        <button id="toggle-nebulae">☁️ Nébuleuses</button>
+        <button id="reset-camera">🎯 Réinitialiser</button>
+    </div>
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // Configuration
+        const config = {
+            autoRotate: true,
+            showLabels: false,
+            showNebulae: true,
+            rotationSpeed: 0.0005
+        };
+
+        // Variables globales
+        let scene, camera, renderer, controls;
+        let stars = [];
+        let nebulae = [];
+        let starMeshes = [];
+        let nebulaMeshes = [];
+        let raycaster, mouse;
+        let selectedStar = null;
+
+        // Initialisation
+        async function init() {
+            // Scène
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000000, 0.0005);
+
+            // Caméra
+            camera = new THREE.PerspectiveCamera(
+                75,
+                window.innerWidth / window.innerHeight,
+                0.1,
+                5000
+            );
+            camera.position.set(0, 200, 500);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // Contrôles
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 50;
+            controls.maxDistance = 2000;
+
+            // Raycaster pour la détection de survol
+            raycaster = new THREE.Raycaster();
+            raycaster.params.Points.threshold = 5;
+            mouse = new THREE.Vector2();
+
+            // Charger les données
+            await loadData();
+
+            // Créer le champ d'étoiles de fond
+            createStarField();
+
+            // Ajouter les lumières
+            addLights();
+
+            // Event listeners
+            setupEventListeners();
+
+            // Cacher le loading
+            document.getElementById('loading').style.display = 'none';
+
+            // Démarrer l'animation
+            animate();
+        }
+
+        // Charger les données depuis data.json
+        async function loadData() {
+            try {
+                const response = await fetch('data.json');
+                const data = await response.json();
+
+                stars = data.stars;
+                nebulae = data.nebulae || [];
+
+                // Créer les étoiles
+                stars.forEach(star => createStar(star));
+
+                // Créer les nébuleuses
+                nebulae.forEach(nebula => createNebula(nebula));
+
+                // Mettre à jour les compteurs
+                document.getElementById('star-count').textContent = stars.length;
+                document.getElementById('nebula-count').textContent = nebulae.length;
+
+            } catch (error) {
+                console.error('Erreur de chargement des données:', error);
+                document.getElementById('loading').textContent = 'Erreur de chargement des données';
+            }
+        }
+
+        // Créer une étoile
+        function createStar(starData) {
+            const size = Math.max(2, (5 - starData.magnitude) * 1.5);
+
+            // Géométrie
+            const geometry = new THREE.SphereGeometry(size, 16, 16);
+
+            // Matériau avec émission de lumière
+            const material = new THREE.MeshBasicMaterial({
+                color: starData.color,
+                transparent: true,
+                opacity: 0.9
+            });
+
+            const star = new THREE.Mesh(geometry, material);
+            star.position.set(starData.x * 2, starData.y * 2, starData.z * 2);
+
+            // Ajouter un halo
+            const glowGeometry = new THREE.SphereGeometry(size * 2, 16, 16);
+            const glowMaterial = new THREE.MeshBasicMaterial({
+                color: starData.color,
+                transparent: true,
+                opacity: 0.3,
+                side: THREE.BackSide
+            });
+            const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+            star.add(glow);
+
+            // Ajouter une lumière ponctuelle
+            const light = new THREE.PointLight(starData.color, starData.magnitude > 1 ? 0.5 : 1, 100);
+            star.add(light);
+
+            // Stocker les données
+            star.userData = starData;
+
+            scene.add(star);
+            starMeshes.push(star);
+        }
+
+        // Créer une nébuleuse
+        function createNebula(nebulaData) {
+            const geometry = new THREE.SphereGeometry(nebulaData.size, 32, 32);
+            const material = new THREE.MeshBasicMaterial({
+                color: nebulaData.color,
+                transparent: true,
+                opacity: nebulaData.opacity,
+                side: THREE.DoubleSide
+            });
+
+            const nebula = new THREE.Mesh(geometry, material);
+            nebula.position.set(nebulaData.x, nebulaData.y, nebulaData.z);
+            nebula.userData = nebulaData;
+
+            scene.add(nebula);
+            nebulaMeshes.push(nebula);
+        }
+
+        // Créer le champ d'étoiles de fond
+        function createStarField() {
+            const starsGeometry = new THREE.BufferGeometry();
+            const starsMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 1,
+                transparent: true,
+                opacity: 0.8
+            });
+
+            const starsVertices = [];
+            for (let i = 0; i < 10000; i++) {
+                const x = (Math.random() - 0.5) * 4000;
+                const y = (Math.random() - 0.5) * 4000;
+                const z = (Math.random() - 0.5) * 4000;
+                starsVertices.push(x, y, z);
+            }
+
+            starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+            const starField = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(starField);
+        }
+
+        // Ajouter les lumières
+        function addLights() {
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+            scene.add(ambientLight);
+        }
+
+        // Configuration des event listeners
+        function setupEventListeners() {
+            // Redimensionnement
+            window.addEventListener('resize', onWindowResize);
+
+            // Mouvement de la souris
+            renderer.domElement.addEventListener('mousemove', onMouseMove);
+
+            // Boutons
+            document.getElementById('toggle-rotation').addEventListener('click', toggleRotation);
+            document.getElementById('toggle-labels').addEventListener('click', toggleLabels);
+            document.getElementById('toggle-nebulae').addEventListener('click', toggleNebulae);
+            document.getElementById('reset-camera').addEventListener('click', resetCamera);
+        }
+
+        // Détection de survol d'étoile
+        function onMouseMove(event) {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(starMeshes);
+
+            if (intersects.length > 0) {
+                const star = intersects[0].object;
+                if (selectedStar !== star) {
+                    selectedStar = star;
+                    showStarInfo(star.userData);
+                }
+                document.body.style.cursor = 'pointer';
+            } else {
+                if (selectedStar) {
+                    hideStarInfo();
+                    selectedStar = null;
+                }
+                document.body.style.cursor = 'default';
+            }
+        }
+
+        // Afficher les infos d'une étoile
+        function showStarInfo(starData) {
+            document.getElementById('star-name').textContent = starData.name;
+            document.getElementById('star-type').textContent = starData.spectralType;
+            document.getElementById('star-magnitude').textContent = starData.magnitude.toFixed(2);
+            document.getElementById('star-position').textContent =
+                `(${starData.x.toFixed(1)}, ${starData.y.toFixed(1)}, ${starData.z.toFixed(1)})`;
+
+            const distance = Math.sqrt(starData.x ** 2 + starData.y ** 2 + starData.z ** 2) / 2;
+            document.getElementById('star-distance').textContent = distance.toFixed(1);
+
+            document.getElementById('star-info').classList.add('visible');
+        }
+
+        // Cacher les infos d'étoile
+        function hideStarInfo() {
+            document.getElementById('star-info').classList.remove('visible');
+        }
+
+        // Toggle rotation automatique
+        function toggleRotation() {
+            config.autoRotate = !config.autoRotate;
+            const btn = document.getElementById('toggle-rotation');
+            btn.textContent = config.autoRotate ? '⏸️ Pause Rotation' : '▶️ Reprendre';
+            btn.classList.toggle('active');
+        }
+
+        // Toggle étiquettes
+        function toggleLabels() {
+            config.showLabels = !config.showLabels;
+            document.getElementById('toggle-labels').classList.toggle('active');
+            // À implémenter: afficher/cacher les étiquettes
+        }
+
+        // Toggle nébuleuses
+        function toggleNebulae() {
+            config.showNebulae = !config.showNebulae;
+            document.getElementById('toggle-nebulae').classList.toggle('active');
+            nebulaMeshes.forEach(nebula => {
+                nebula.visible = config.showNebulae;
+            });
+        }
+
+        // Réinitialiser la caméra
+        function resetCamera() {
+            camera.position.set(0, 200, 500);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        // Redimensionnement
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Boucle d'animation
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Rotation automatique
+            if (config.autoRotate) {
+                scene.rotation.y += config.rotationSpeed;
+            }
+
+            // Animation des étoiles (scintillement)
+            starMeshes.forEach(star => {
+                if (star.children[0]) { // Halo
+                    star.children[0].scale.setScalar(1 + Math.sin(Date.now() * 0.001 + star.position.x) * 0.1);
+                }
+            });
+
+            // Mettre à jour la distance caméra
+            const distance = camera.position.distanceTo(controls.target);
+            document.getElementById('camera-distance').textContent = distance.toFixed(0);
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Lancer l'initialisation
+        init();
+    </script>
+</body>
+</html>
